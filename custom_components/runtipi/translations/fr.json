@@ -1,0 +1,55 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Runtipi",
+        "description": "Connectez-vous à votre instance Runtipi.",
+        "data": {
+          "url": "URL",
+          "username": "Nom d'utilisateur",
+          "password": "Mot de passe",
+          "totp_secret": "Secret TOTP (facultatif)"
+        },
+        "data_description": {
+          "url": "URL de base de votre tableau de bord Runtipi, par ex. https://tipi.example.com",
+          "totp_secret": "Secret Base32 de votre application d'authentification, uniquement si la double authentification est activée."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossible de joindre l'instance Runtipi.",
+      "invalid_auth": "Nom d'utilisateur, mot de passe ou code TOTP invalide.",
+      "unknown": "Erreur inattendue."
+    },
+    "abort": {
+      "already_configured": "Cette instance Runtipi est déjà configurée."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "system_update": {
+        "name": "Mise à jour du système"
+      },
+      "app_updates": {
+        "name": "Mises à jour d'applications"
+      },
+      "update_available": {
+        "name": "Mise à jour disponible"
+      }
+    },
+    "sensor": {
+      "current_version": {
+        "name": "Version actuelle"
+      },
+      "latest_version": {
+        "name": "Dernière version"
+      },
+      "installed_apps": {
+        "name": "Applications installées"
+      },
+      "apps_with_updates": {
+        "name": "Applications à mettre à jour"
+      }
+    }
+  }
+}

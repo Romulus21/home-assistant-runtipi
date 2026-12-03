@@ -1,0 +1,12 @@
+{
+  "domain": "runtipi",
+  "name": "Runtipi",
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/romain/home-assistant-runtipi",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/romain/home-assistant-runtipi/issues",
+  "requirements": ["pyotp>=2.9.0"],
+  "version": "1.0.0"
+}
