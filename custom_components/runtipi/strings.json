@@ -26,17 +26,6 @@
     }
   },
   "entity": {
-    "binary_sensor": {
-      "system_update": {
-        "name": "System update"
-      },
-      "app_updates": {
-        "name": "App updates"
-      },
-      "update_available": {
-        "name": "Update available"
-      }
-    },
     "sensor": {
       "current_version": {
         "name": "Current version"

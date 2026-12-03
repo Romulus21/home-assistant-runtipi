@@ -49,3 +49,8 @@ class RuntipiDataUpdateCoordinator(DataUpdateCoordinator[RuntipiData]):
         version = context.get("version") or {}
         apps = [RuntipiApp.from_api(item) for item in raw_apps]
         return RuntipiData(version=version, apps=apps)
+
+    async def async_install_app_update(self, urn: str) -> None:
+        """Trigger an update for a single app and refresh the data."""
+        await self.client.async_update_app(urn)
+        await self.async_request_refresh()

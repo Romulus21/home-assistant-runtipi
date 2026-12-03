@@ -140,6 +140,21 @@ def test_models():
     assert len(data.apps_with_updates) == 1
     assert data.apps_with_updates[0].name == "Jellyfin"
     assert len(data.apps_up_to_date) == 1
+
+    # An app whose store metadata is unknown (latestVersion 0) has no update,
+    # mirroring the UpdateEntity's latest_version fallback to installed.
+    unknown = RuntipiApp.from_api(
+        {
+            "app": {"version": 5, "status": "running"},
+            "info": {"urn": "foo:tipi", "name": "Foo"},
+            "metadata": {},
+        }
+    )
+    assert unknown.latest_version == 0
+    assert unknown.update_available is False
+    # System with no upstream difference reports no update.
+    same = RuntipiData(version={"current": "4.1.0", "latest": "4.1.0"}, apps=[])
+    assert same.system_update_available is False
     print("test_models OK")
 
 

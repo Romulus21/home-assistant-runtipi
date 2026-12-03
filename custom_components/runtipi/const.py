@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 DOMAIN = "runtipi"
-PLATFORMS = ["binary_sensor", "sensor"]
+PLATFORMS = ["sensor", "update"]
 NAME = "Runtipi"
 MANUFACTURER = "Runtipi"
 

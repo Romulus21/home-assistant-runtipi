@@ -41,13 +41,17 @@ The integration is configured from the Home Assistant UI:
 
 | Entity | Type | Description |
 | --- | --- | --- |
-| `binary_sensor.<name>_system_update` | Update binary sensor | A newer Runtipi system version is available |
-| `binary_sensor.<name>_app_updates` | Binary sensor | At least one installed app has an update |
-| `binary_sensor.<name>_<app>_update_available` | Update binary sensor | A specific app has a newer version |
+| `update.<name>_system` | Update entity | Runtipi system version available upstream |
+| `update.<name>_<app>` | Update entity | A specific installed app has a newer version (with an **Install** button) |
 | `sensor.<name>_current_version` | Sensor | Installed Runtipi version |
 | `sensor.<name>_latest_version` | Sensor | Latest Runtipi version upstream |
 | `sensor.<name>_installed_apps` | Sensor | Number of installed apps |
 | `sensor.<name>_apps_with_updates` | Sensor | Number of apps with pending updates |
+
+> **Native updates panel** — the `update` entities appear automatically in Home Assistant's
+> update panel (Settings → Updates, the sidebar badge and the dashboard), the same way
+> firmware/add-on updates do. App updates can be triggered directly from the *Install*
+> button.
 
 ## Example automation
 
@@ -57,18 +61,15 @@ Notify when a Runtipi or app update is available:
 alias: Runtipi updates available
 trigger:
   - platform: state
-    entity_id: binary_sensor.runtipi_system_update
-    to: "on"
-  - platform: state
-    entity_id: binary_sensor.runtipi_app_updates
-    to: "on"
+    entity_id: update.runtipi_system
+    attribute: latest_version
 action:
   - service: notify.notify
     data:
       message: >-
         Runtipi update available!
-        System: {{ is_state('binary_sensor.runtipi_system_update', 'on') }},
-        Apps: {{ state_attr('sensor.runtipi_apps_with_updates', 'apps') }}
+        System: {{ states('update.runtipi_system') }} ({{ state_attr('update.runtipi_system', 'latest_version') }}),
+        Apps to update: {{ state_attr('sensor.runtipi_apps_with_updates', 'apps') }}
 ```
 
 ## Notes
@@ -79,3 +80,11 @@ action:
 ## License
 
 MIT
+
+## Credits
+
+The Runtipi logo used in `icon.png`, `logo.png`, `dark_icon.png`, `logo_dark.png`
+and the `brand/` directory is the property of the
+[Runtipi](https://github.com/runtipi/runtipi) project and is reused here to
+identify the integration. The horizontal wordmark (`logo.png` / `logo_dark.png`)
+was composed locally from the official tipi icon.
