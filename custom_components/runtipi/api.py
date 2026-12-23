@@ -18,6 +18,9 @@ from .const import (
 )
 
 
+UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+
 class RuntipiError(Exception):
     """Base error for the Runtipi integration."""
 
@@ -62,6 +65,18 @@ class RuntipiApiClient:
 
     def _url(self, path: str) -> URL:
         return URL(f"{self._base_url}{path}")
+
+    def _origin_headers(self, method: str) -> dict[str, str]:
+        """Return Origin/Referer headers for state-changing requests.
+
+        Runtipi's AuthGuard rejects session-authenticated POST/PUT/PATCH/DELETE
+        requests whose Origin (or Referer) does not match the request host, as
+        CSRF protection. Browsers send these automatically; we must do it too.
+        """
+        if method.upper() not in UNSAFE_METHODS:
+            return {}
+        origin = str(URL(self._base_url).origin())
+        return {"Origin": origin, "Referer": f"{origin}/"}
 
     @staticmethod
     def _extract_session_cookie(resp: aiohttp.ClientResponse) -> str | None:
@@ -146,11 +161,16 @@ class RuntipiApiClient:
     async def _request(self, method: str, path: str, **kwargs: Any) -> Any:
         """Perform an authenticated request, retrying once on a 401."""
         await self._ensure_session()
+        headers = {**self._origin_headers(method), **kwargs.pop("headers", {})}
 
         for attempt in range(2):
             try:
                 async with self._session.request(
-                    method, self._url(path), cookies=self._cookies, **kwargs
+                    method,
+                    self._url(path),
+                    cookies=self._cookies,
+                    headers=headers,
+                    **kwargs,
                 ) as resp:
                     if resp.status == 401 and attempt == 0:
                         # Session expired: drop it and re-authenticate.

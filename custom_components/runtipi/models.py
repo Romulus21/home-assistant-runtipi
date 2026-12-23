@@ -15,6 +15,8 @@ class RuntipiApp:
     status: str
     installed_version: int
     latest_version: int
+    installed_docker_version: str | None = None
+    latest_docker_version: str | None = None
 
     @property
     def update_available(self) -> bool:
@@ -37,7 +39,37 @@ class RuntipiApp:
             status=app.get("status", "stopped"),
             installed_version=int(app.get("version") or 0),
             latest_version=int(metadata.get("latestVersion") or 0),
+            installed_docker_version=_clean_version(info.get("version")),
+            latest_docker_version=_clean_version(metadata.get("latestDockerVersion")),
         )
+
+    @property
+    def display_installed_version(self) -> str:
+        """Human readable installed version (e.g. ``1.32.0``)."""
+        return self.installed_docker_version or f"rev {self.installed_version}"
+
+    @property
+    def display_latest_version(self) -> str:
+        """Human readable latest version.
+
+        Identical to the installed one when there is no update, and always
+        distinct from it when there is one, even if only the Runtipi revision
+        changed (same Docker image tag, new app config).
+        """
+        if not self.update_available:
+            return self.display_installed_version
+        latest = self.latest_docker_version or f"rev {self.latest_version}"
+        if latest == self.display_installed_version:
+            latest = f"{latest} (rev {self.latest_version})"
+        return latest
+
+
+def _clean_version(value: Any) -> str | None:
+    """Return a usable Docker version string, or None when unknown."""
+    if not value:
+        return None
+    text = str(value).strip()
+    return None if text in ("", "0.0.0") else text
 
 
 @dataclass(slots=True)

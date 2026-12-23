@@ -18,6 +18,7 @@ from homeassistant.components.update import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import RuntipiError
@@ -87,17 +88,38 @@ class RuntipiSystemUpdateEntity(RuntipiEntity, UpdateEntity):
 
 
 class RuntipiAppUpdateEntity(RuntipiEntity, UpdateEntity):
-    """Update entity for a single installed app, with an install button."""
+    """Update entity for a single installed app, with an install button.
+
+    Each app gets its own device (linked to the Runtipi hub) because Home
+    Assistant's Updates panel titles each row with the device name: with a
+    single shared device, every row would just read "Runtipi".
+    """
 
     _attr_device_class = UpdateDeviceClass.FIRMWARE
     _attr_supported_features = UpdateEntityFeature.INSTALL
-    _attr_has_entity_name = False
+    _attr_name = None  # use the app device name
 
     def __init__(self, coordinator: RuntipiDataUpdateCoordinator, urn: str) -> None:
         super().__init__(coordinator)
         self._urn = urn
         self._attr_unique_id = f"{coordinator.client.base_url}_app_{urn}_update"
-        self._attr_name = self._app.name if self._app else urn
+        app = self._app
+        self._app_name = app.name if app else urn
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Return a dedicated device for this app, attached to the hub."""
+        base_url = self.coordinator.client.base_url
+        app = self._app
+        return DeviceInfo(
+            identifiers={(DOMAIN, f"{base_url}_app_{self._urn}")},
+            manufacturer="Runtipi",
+            model="Runtipi app",
+            name=self._app_name,
+            sw_version=app.display_installed_version if app else None,
+            via_device=(DOMAIN, base_url),
+            configuration_url=base_url,
+        )
 
     @property
     def _app(self) -> RuntipiApp | None:
@@ -109,30 +131,43 @@ class RuntipiAppUpdateEntity(RuntipiEntity, UpdateEntity):
     @property
     def available(self) -> bool:
         """Return True while the app is still installed."""
-        return self._app is not None
+        return super().available and self._app is not None
 
     @property
-    def installed_version(self) -> str:
-        """Return the installed app version."""
+    def installed_version(self) -> str | None:
+        """Return the installed app version (Docker tag, e.g. 1.32.0)."""
         app = self._app
-        return str(app.installed_version) if app else "unknown"
+        return app.display_installed_version if app else None
 
     @property
-    def latest_version(self) -> str:
+    def latest_version(self) -> str | None:
         """Return the latest app version from the store."""
         app = self._app
-        if not app or app.latest_version <= 0:
-            # Without store metadata, report the installed version (no update).
-            return str(app.installed_version) if app else "unknown"
-        return str(app.latest_version)
+        return app.display_latest_version if app else None
+
+    @property
+    def in_progress(self) -> bool:
+        """Return True while Runtipi is updating the app."""
+        app = self._app
+        return bool(app and app.status == "updating")
+
+    def version_is_newer(self, latest_version: str, installed_version: str) -> bool:
+        """Decide from the Runtipi revision, not the free-form Docker tag."""
+        app = self._app
+        return bool(app and app.update_available)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Expose the app urn and runtime status."""
+        """Expose the app urn, runtime status and Runtipi revisions."""
         app = self._app
         if not app:
             return {}
-        return {"urn": app.urn, "status": app.status}
+        return {
+            "urn": app.urn,
+            "status": app.status,
+            "installed_revision": app.installed_version,
+            "latest_revision": app.latest_version,
+        }
 
     async def async_install(
         self, version: str | None, backup: bool, **kwargs: Any
@@ -142,5 +177,5 @@ class RuntipiAppUpdateEntity(RuntipiEntity, UpdateEntity):
             await self.coordinator.async_install_app_update(self._urn)
         except RuntipiError as err:
             raise HomeAssistantError(
-                f"Failed to update app {self._urn}: {err}"
+                f"Failed to update {self._app_name}: {err}"
             ) from err

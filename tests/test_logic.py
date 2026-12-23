@@ -82,6 +82,15 @@ class MockRuntipi(BaseHTTPRequestHandler):
         else:
             self._send(404, {"message": "not found"})
 
+    def do_PATCH(self):  # noqa: N802
+        # Mirror Runtipi's AuthGuard origin check for session-authenticated writes.
+        host = self.headers.get("Host")
+        origin = self.headers.get("Origin")
+        if origin != f"http://{host}":
+            self._send(403, {"message": "Invalid request origin."})
+            return
+        self._send(200, {"success": True})
+
     def do_GET(self):  # noqa: N802
         cookie = self.headers.get("Cookie", "")
         if "runtipi-sid=abc123" not in cookie:
@@ -121,8 +130,8 @@ def test_models():
             RuntipiApp.from_api(
                 {
                     "app": {"version": 3, "status": "running"},
-                    "info": {"urn": "jellyfin:tipi", "name": "Jellyfin"},
-                    "metadata": {"latestVersion": 4},
+                    "info": {"urn": "jellyfin:tipi", "name": "Jellyfin", "version": "10.9.0"},
+                    "metadata": {"latestVersion": 4, "latestDockerVersion": "10.10.0"},
                 }
             ),
             RuntipiApp.from_api(
@@ -150,6 +159,22 @@ def test_models():
             "metadata": {},
         }
     )
+    jelly = data.apps_with_updates[0]
+    assert jelly.display_installed_version == "10.9.0"
+    assert jelly.display_latest_version == "10.10.0"
+    nextcloud = data.apps_up_to_date[0]
+    assert nextcloud.display_installed_version == nextcloud.display_latest_version
+    # Same Docker tag, new Runtipi revision: still shown as distinct versions.
+    rev_only = RuntipiApp.from_api(
+        {
+            "app": {"version": 60, "status": "running"},
+            "info": {"urn": "vaultwarden:migrated", "name": "VaultWarden", "version": "1.32.0"},
+            "metadata": {"latestVersion": 62, "latestDockerVersion": "1.32.0"},
+        }
+    )
+    assert rev_only.display_installed_version == "1.32.0"
+    assert rev_only.display_latest_version == "1.32.0 (rev 62)"
+
     assert unknown.latest_version == 0
     assert unknown.update_available is False
     # System with no upstream difference reports no update.
@@ -191,6 +216,8 @@ async def test_api_client():
             assert context["version"]["latest"] == "4.1.0"
             apps = await client.async_get_installed_apps()
             assert len(apps) == 2
+            # Writes must carry a matching Origin header (Runtipi CSRF guard).
+            await client.async_update_app("jellyfin:tipi")
 
             # Simulate an expired session: clear the internal cookie and ensure
             # the client transparently re-authenticates on the next request.
