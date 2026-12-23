@@ -19,11 +19,16 @@ class RuntipiApp:
     latest_docker_version: str | None = None
 
     @property
+    def has_newer_revision(self) -> bool:
+        """Return True when the store has a newer revision than the one installed."""
+        return self.installed_version < self.latest_version
+
+    @property
     def update_available(self) -> bool:
-        """Return True when the store has a newer version than the one installed."""
+        """Return True when an update is pending and not already being applied."""
         if self.status == "updating":
             return False
-        return self.installed_version < self.latest_version
+        return self.has_newer_revision
 
     @classmethod
     def from_api(cls, payload: dict[str, Any]) -> RuntipiApp:
@@ -54,9 +59,10 @@ class RuntipiApp:
 
         Identical to the installed one when there is no update, and always
         distinct from it when there is one, even if only the Runtipi revision
-        changed (same Docker image tag, new app config).
+        changed (same Docker image tag, new app config). While the update is
+        being applied, the target version is kept so it shows as in progress.
         """
-        if not self.update_available:
+        if not self.has_newer_revision:
             return self.display_installed_version
         latest = self.latest_docker_version or f"rev {self.latest_version}"
         if latest == self.display_installed_version:

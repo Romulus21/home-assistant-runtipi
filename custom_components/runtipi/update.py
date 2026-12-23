@@ -96,7 +96,11 @@ class RuntipiAppUpdateEntity(RuntipiEntity, UpdateEntity):
     """
 
     _attr_device_class = UpdateDeviceClass.FIRMWARE
-    _attr_supported_features = UpdateEntityFeature.INSTALL
+    # PROGRESS is required for Home Assistant to read our in_progress value;
+    # without it, HA only reports progress for installs it started itself.
+    _attr_supported_features = (
+        UpdateEntityFeature.INSTALL | UpdateEntityFeature.PROGRESS
+    )
     _attr_name = None  # use the app device name
 
     def __init__(self, coordinator: RuntipiDataUpdateCoordinator, urn: str) -> None:
@@ -154,7 +158,7 @@ class RuntipiAppUpdateEntity(RuntipiEntity, UpdateEntity):
     def version_is_newer(self, latest_version: str, installed_version: str) -> bool:
         """Decide from the Runtipi revision, not the free-form Docker tag."""
         app = self._app
-        return bool(app and app.update_available)
+        return bool(app and app.has_newer_revision)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

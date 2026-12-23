@@ -174,6 +174,17 @@ def test_models():
     )
     assert rev_only.display_installed_version == "1.32.0"
     assert rev_only.display_latest_version == "1.32.0 (rev 62)"
+    # While updating: not counted as pending, but the target version is kept.
+    updating = RuntipiApp.from_api(
+        {
+            "app": {"version": 256, "status": "updating"},
+            "info": {"urn": "immich:migrated", "name": "Immich", "version": "v3.4.3"},
+            "metadata": {"latestVersion": 258, "latestDockerVersion": "v3.4.4"},
+        }
+    )
+    assert updating.update_available is False
+    assert updating.has_newer_revision is True
+    assert updating.display_latest_version == "v3.4.4"
 
     assert unknown.latest_version == 0
     assert unknown.update_available is False
